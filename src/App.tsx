@@ -16,6 +16,7 @@ type Step = {
   m: number
   i: number | null
   j: number | null
+  k?: number | null
   output: string
   printed: string[][]
   currentCell?: { row: number; col: number; value: string }
@@ -24,7 +25,7 @@ type Step = {
   branch: string
 }
 
-type ProjectKind = 'border' | 'stars' | 'starTriangle'
+type ProjectKind = 'border' | 'stars' | 'starTriangle' | 'descendingStarTriangle'
 
 type Project = {
   kind: ProjectKind
@@ -67,6 +68,14 @@ const projects: Project[] = [
     slug: 'star-triangle-double-for',
     createdAt: '2026-06-07',
     summary: '바깥 for문의 i가 줄 번호를 정하고, 안쪽 for문의 j<=i 조건이 줄마다 별 개수를 하나씩 늘린다.',
+    input: { n: 6, m: 6 },
+  },
+  {
+    kind: 'descendingStarTriangle',
+    title: '공백과 별로 오른쪽 정렬 감소 삼각형 출력',
+    slug: 'right-aligned-descending-star-triangle',
+    createdAt: '2026-06-07',
+    summary: '첫 번째 안쪽 for문은 앞 공백을 늘리고, 두 번째 안쪽 for문은 별 개수를 줄여 오른쪽 정렬 삼각형을 만든다.',
     input: { n: 6, m: 6 },
   },
 ]
@@ -138,6 +147,28 @@ const codeLinesByKind: Record<ProjectKind, string[]> = {
     '\t}',
     '',
     '\treturn 0;',
+    '}',
+  ],
+  descendingStarTriangle: [
+    '#include <stdio.h>',
+    '',
+    'int main(void)',
+    '{',
+    '\tint n;',
+    '\tscanf("%d", &n);',
+    '\tfor(int i = 0; i<n; i++)',
+    '\t{',
+    '\t    for(int j = 0; j<i; j++)',
+    '\t    {',
+    '\t        printf(" ");',
+    '\t    }',
+    '\t    for(int k = 0; k<n-i; k++)',
+    '\t    {',
+    '\t        printf("*");',
+    '\t    }',
+    '\t    printf("\\n");',
+    '\t}',
+    '\t',
     '}',
   ],
 }
@@ -317,6 +348,64 @@ const approachStepsByKind: Record<ProjectKind, ApproachStep[]> = {
       mode: 'code',
     },
   ],
+  descendingStarTriangle: [
+    {
+      title: '목표 출력은 오른쪽으로 밀리는 감소 삼각형이다',
+      label: '문제 해석',
+      question: 'n이 주어졌을 때 각 줄에는 공백과 별이 몇 개씩 나와야 할까?',
+      insight: '첫 줄은 별 n개, 둘째 줄은 앞 공백 1개와 별 n-1개처럼 내려갈수록 공백은 늘고 별은 줄어든다.',
+      rule: 'i를 0부터 세면 i번째 줄의 앞 공백은 i개, 별은 n-i개 출력한다.',
+      mode: 'target',
+    },
+    {
+      title: '출력 칸을 줄 번호와 칸 번호로 본다',
+      label: '좌표화',
+      question: '현재 줄에서 공백 영역과 별 영역을 어떻게 나눌 수 있을까?',
+      insight: '한 줄 전체 폭은 n칸이다. 0부터 보는 칸 번호 col이 현재 줄 번호보다 작으면 공백, 나머지는 별이 된다.',
+      rule: '실제 C 코드도 i=0부터 시작하므로 화면의 row 번호와 코드의 i 값이 그대로 맞는다.',
+      mode: 'coords',
+    },
+    {
+      title: '바깥 for문은 n개의 줄을 만든다',
+      label: '바깥 반복',
+      question: '왜 i가 0부터 n-1까지 움직일까?',
+      insight: 'i는 현재 줄 번호다. i=0이면 공백 0개와 별 n개, i=1이면 공백 1개와 별 n-1개가 된다.',
+      rule: 'for(int i = 0; i<n; i++)는 전체 출력 줄을 0번 줄부터 n-1번 줄까지 차례로 만든다.',
+      mode: 'rows',
+    },
+    {
+      title: '첫 번째 안쪽 for문은 앞 공백을 출력한다',
+      label: '공백 반복',
+      question: 'j가 0부터 i-1까지 증가하면 몇 번 반복될까?',
+      insight: 'j는 공백을 몇 개 찍었는지 세는 변수다. i=3이라면 j=0,1,2로 세 번 움직이므로 앞 공백 3개가 출력된다.',
+      rule: 'for(int j = 0; j<i; j++) 안의 printf(" ")는 현재 줄 앞쪽에 공백을 i개 붙인다.',
+      mode: 'cols',
+    },
+    {
+      title: '두 번째 안쪽 for문은 별을 출력한다',
+      label: '별 반복',
+      question: 'k가 0부터 n-i-1까지 증가하면 별은 몇 개 찍힐까?',
+      insight: 'k는 별을 몇 개 찍었는지 세는 변수다. i가 커질수록 n-i가 작아져서 줄이 내려갈수록 별 개수가 하나씩 줄어든다.',
+      rule: 'for(int k = 0; k<n-i; k++) 안의 printf("*")는 현재 줄에 별을 n-i개 출력한다.',
+      mode: 'inside',
+    },
+    {
+      title: '공백과 별을 모두 찍은 뒤 줄바꿈한다',
+      label: '반복 설계',
+      question: '줄바꿈은 두 안쪽 for문 중 어디에 있어야 할까?',
+      insight: '공백을 먼저 찍고 별을 이어서 찍어야 한 줄이 완성된다. 줄바꿈은 두 안쪽 반복이 모두 끝난 뒤 한 번만 실행한다.',
+      rule: 'printf("\\n")은 공백 반복과 별 반복 바깥, 바깥 for문 안쪽에 둔다.',
+      mode: 'loop',
+    },
+    {
+      title: '공백 증가와 별 감소가 동시에 일어난다',
+      label: '코드 구성',
+      question: '이 코드의 모양을 결정하는 두 계산식은 무엇일까?',
+      insight: 'i는 공백 개수를 만들고, n-i는 별 개수를 만든다. 두 값을 더하면 매 줄 n칸으로 일정하다.',
+      rule: '각 줄의 전체 폭은 i + (n-i) = n이다. 그래서 오른쪽 끝은 가지런하고 왼쪽은 계단처럼 밀린다.',
+      mode: 'code',
+    },
+  ],
 }
 
 const speedOptions = [
@@ -336,6 +425,7 @@ function cloneGrid(grid: string[][]) {
 function charForCell(kind: ProjectKind, i: number, j: number, m: number, n: number) {
   if (kind === 'stars') return '*'
   if (kind === 'starTriangle') return j <= i ? '*' : ''
+  if (kind === 'descendingStarTriangle') return j < i ? ' ' : '*'
   if ((i === 0 || i === m - 1) && (j === 0 || j === n - 1)) return '+'
   if (i === 0 || i === m - 1) return '-'
   if (j === 0 || j === n - 1) return '|'
@@ -369,13 +459,16 @@ function conditionForCell(i: number, j: number, m: number, n: number) {
 }
 
 function createSteps(project: Project): Step[] {
+  if (project.kind === 'descendingStarTriangle') return createDescendingStarTriangleSteps(project.input.n)
   if (project.kind === 'starTriangle') return createStarTriangleSteps(project.input.n)
   if (project.kind === 'stars') return createStarSteps(project.input.n, project.input.m)
   return createBorderSteps(project.input.n, project.input.m)
 }
 
 function formatMockInput(project: Project) {
-  return project.kind === 'starTriangle' ? `${project.input.n}` : `${project.input.n} ${project.input.m}`
+  return project.kind === 'starTriangle' || project.kind === 'descendingStarTriangle'
+    ? `${project.input.n}`
+    : `${project.input.n} ${project.input.m}`
 }
 
 function createBorderSteps(n: number, m: number): Step[] {
@@ -672,6 +765,157 @@ function createStarTriangleSteps(n: number): Step[] {
   return steps
 }
 
+function createDescendingStarTriangleSteps(n: number): Step[] {
+  const m = n
+  const grid = createEmptyGrid(m, n)
+  const steps: Step[] = []
+  let output = ''
+
+  const push = (step: Omit<Step, 'n' | 'm' | 'output' | 'printed'>) => {
+    steps.push({
+      ...step,
+      n,
+      m,
+      output,
+      printed: cloneGrid(grid),
+    })
+  }
+
+  push({
+    line: 6,
+    title: '입력값 읽기',
+    detail: `scanf가 mock input "${n}"을 읽어 n=${n}에 저장한다. n은 전체 줄 수이면서 첫 줄의 별 개수다.`,
+    i: null,
+    j: null,
+    k: null,
+    loopLabel: '반복문 시작 전',
+    condition: '입력 형식: 줄 수 n',
+    branch: 'mock input',
+  })
+
+  for (let i = 0; i < n; i += 1) {
+    const row = i
+    const spaceCount = i
+    const starCount = n - i
+
+    push({
+      line: 7,
+      title: '바깥 for문 조건 확인',
+      detail: `i=${i}. 바깥 for문은 ${i}번 줄을 만들지 결정한다. 이 줄은 공백 ${spaceCount}개 뒤에 별 ${starCount}개를 출력한다.`,
+      i,
+      j: null,
+      k: null,
+      loopLabel: `바깥 루프 ${i + 1}/${n}`,
+      condition: `i < n -> ${i} < ${n} 는 참`,
+      branch: '새 줄 시작',
+    })
+
+    for (let j = 0; j < i; j += 1) {
+      const col = j
+
+      push({
+        line: 9,
+        title: '공백 for문 조건 확인',
+        detail: `j=${j}. 첫 번째 안쪽 for문은 현재 줄 앞쪽에 공백을 하나 더 찍을지 결정한다.`,
+        i,
+        j,
+        k: null,
+        loopLabel: `공백 루프 ${col + 1}/${spaceCount}`,
+        condition: `j < i -> ${j} < ${i} 는 참`,
+        branch: '앞 공백 추가',
+      })
+
+      grid[row][col] = ' '
+      output += ' '
+
+      push({
+        line: 11,
+        title: '"공백" 출력',
+        detail: `${i}번 줄의 앞쪽 ${col + 1}번째 칸에 공백을 출력한다. 그래서 별이 오른쪽으로 한 칸씩 밀린다.`,
+        i,
+        j,
+        k: null,
+        currentCell: { row, col, value: ' ' },
+        loopLabel: `공백 루프 ${col + 1}/${spaceCount}`,
+        condition: `현재 위치: i=${i}, j=${j}`,
+        branch: 'printf(" ")',
+      })
+    }
+
+    push({
+      line: 13,
+      title: '별 for문으로 이동',
+      detail: `공백 ${spaceCount}개를 모두 찍었다. 이제 두 번째 안쪽 for문으로 별 ${starCount}개를 이어서 출력한다.`,
+      i,
+      j: i,
+      k: null,
+      loopLabel: spaceCount === 0 ? '공백 없이 별 시작' : '공백 루프 종료',
+      condition: `공백 루프 종료: j < i -> ${i} < ${i} 는 거짓`,
+      branch: '별 반복 준비',
+    })
+
+    for (let k = 0; k < n - i; k += 1) {
+      const col = spaceCount + k
+      const printedStars = k + 1
+
+      push({
+        line: 13,
+        title: '별 for문 조건 확인',
+        detail: `k=${k}. 두 번째 안쪽 for문은 현재 줄에 ${printedStars}번째 별을 찍을지 결정한다.`,
+        i,
+        j: i,
+        k,
+        loopLabel: `별 루프 ${printedStars}/${starCount}`,
+        condition: `k < n-i -> ${k} < ${starCount} 는 참`,
+        branch: '별 추가',
+      })
+
+      grid[row][col] = '*'
+      output += '*'
+
+      push({
+        line: 15,
+        title: '"*" 출력',
+        detail: `${i}번 줄의 ${col + 1}번째 칸에 별을 출력한다. 이 줄의 별은 모두 오른쪽 끝까지 이어진다.`,
+        i,
+        j: i,
+        k,
+        currentCell: { row, col, value: '*' },
+        loopLabel: `별 루프 ${printedStars}/${starCount}`,
+        condition: `현재 위치: i=${i}, k=${k}`,
+        branch: 'printf("*")',
+      })
+    }
+
+    output += '\n'
+    push({
+      line: 17,
+      title: '줄바꿈 출력',
+      detail: `${i}번 줄의 공백 ${spaceCount}개와 별 ${starCount}개를 모두 찍었으므로 다음 줄로 이동한다.`,
+      i,
+      j: i,
+      k: starCount,
+      loopLabel: `바깥 루프 ${i + 1}/${n} 마무리`,
+      condition: `별 루프 종료: k < n-i -> ${starCount} < ${starCount} 는 거짓`,
+      branch: 'printf("\\n")',
+    })
+  }
+
+  push({
+    line: 20,
+    title: '프로그램 종료',
+    detail: `바깥 for문이 ${n}줄을 모두 만들었다. i < n -> ${n} < ${n} 는 거짓이므로 프로그램이 종료된다.`,
+    i: n,
+    j: null,
+    k: null,
+    loopLabel: '모든 반복 종료',
+    condition: `i < n -> ${n} < ${n} 는 거짓`,
+    branch: 'main 종료',
+  })
+
+  return steps
+}
+
 const rootRoute = createRootRoute({
   component: () => <Outlet />,
 })
@@ -916,7 +1160,7 @@ function ApproachGrid({ step, kind, n, m }: { step: ApproachStep; kind: ProjectK
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-sm font-bold text-slate-950">예시 종이: {n} x {m}</h3>
         <span className="rounded-md bg-white px-2 py-1 text-xs font-semibold text-slate-500">
-          input {kind === 'starTriangle' ? n : `${n} ${m}`}
+          input {kind === 'starTriangle' || kind === 'descendingStarTriangle' ? n : `${n} ${m}`}
         </span>
       </div>
       <div
@@ -952,6 +1196,63 @@ function ApproachGrid({ step, kind, n, m }: { step: ApproachStep; kind: ProjectK
 }
 
 function getApproachCellState(kind: ProjectKind, mode: ApproachStep['mode'], i: number, j: number, m: number, n: number) {
+  if (kind === 'descendingStarTriangle') {
+    const isSpace = j < i
+    const isStar = j >= i
+
+    if (mode === 'target') {
+      return isStar
+        ? 'border-teal-400 bg-teal-100 text-teal-950'
+        : 'border-dashed border-slate-300 bg-slate-100 text-slate-400'
+    }
+    if (mode === 'coords') {
+      return i === 2 && j === 3
+        ? 'current-cell border-teal-500 bg-teal-100 text-teal-950'
+        : isStar
+          ? 'border-slate-200 bg-white text-slate-500'
+          : 'border-dashed border-slate-200 bg-white text-slate-300'
+    }
+    if (mode === 'rows') {
+      return i === 3
+        ? 'border-sky-400 bg-sky-100 text-sky-950'
+        : isStar
+          ? 'border-slate-200 bg-white text-slate-400'
+          : 'border-dashed border-slate-200 bg-white text-slate-300'
+    }
+    if (mode === 'cols') {
+      if (i === 3 && isSpace) {
+        return j === 2
+          ? 'current-cell border-teal-500 bg-teal-100 text-teal-950'
+          : 'border-amber-300 bg-amber-50 text-amber-900'
+      }
+      return isStar
+        ? 'border-slate-200 bg-white text-slate-400'
+        : 'border-dashed border-slate-200 bg-white text-slate-300'
+    }
+    if (mode === 'inside') {
+      if (i === 3 && isStar) {
+        return j === 3
+          ? 'current-cell border-teal-500 bg-teal-100 text-teal-950'
+          : 'border-teal-200 bg-teal-50 text-teal-800'
+      }
+      return isStar
+        ? 'border-slate-200 bg-white text-slate-400'
+        : 'border-dashed border-slate-200 bg-white text-slate-300'
+    }
+    if (mode === 'loop') {
+      return i === 3
+        ? isStar
+          ? 'border-teal-200 bg-teal-50 text-teal-800'
+          : 'border-amber-200 bg-amber-50 text-amber-900'
+        : isStar
+          ? 'border-slate-200 bg-white text-slate-400'
+          : 'border-dashed border-slate-200 bg-white text-slate-300'
+    }
+    return isStar
+      ? 'border-teal-300 bg-teal-50 text-teal-900'
+      : 'border-dashed border-slate-300 bg-slate-100 text-slate-400'
+  }
+
   if (kind === 'starTriangle') {
     const isPrinted = j <= i
 
@@ -1107,18 +1408,22 @@ function ApproachExplanation({ step, kind, n, m }: { step: ApproachStep; kind: P
           <p className="font-mono text-xs font-bold text-slate-500">n</p>
           <p className="mt-1 font-mono text-2xl font-bold">{n}</p>
           <p className="mt-1 text-xs text-slate-500">
-            {kind === 'starTriangle' ? '줄 수이자 최대 별 개수' : '가로 칸 수'}
+            {kind === 'starTriangle' || kind === 'descendingStarTriangle' ? '줄 수이자 최대 별 개수' : '가로 칸 수'}
           </p>
         </div>
         <div className="rounded-md border border-slate-200 bg-white p-3">
           <p className="font-mono text-xs font-bold text-slate-500">
-            {kind === 'starTriangle' ? 'j<=i' : 'm'}
+            {kind === 'starTriangle' ? 'j<=i' : kind === 'descendingStarTriangle' ? 'j++ / k++' : 'm'}
           </p>
           <p className="mt-1 font-mono text-2xl font-bold">
-            {kind === 'starTriangle' ? '핵심' : m}
+            {kind === 'starTriangle' ? '핵심' : kind === 'descendingStarTriangle' ? '핵심' : m}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            {kind === 'starTriangle' ? '줄마다 별 개수를 늘리는 조건' : '세로 줄 수'}
+            {kind === 'starTriangle'
+              ? '줄마다 별 개수를 늘리는 조건'
+              : kind === 'descendingStarTriangle'
+                ? '공백은 늘리고 별은 줄이는 계산식'
+                : '세로 줄 수'}
           </p>
         </div>
       </div>
@@ -1157,6 +1462,17 @@ function ApproachBlueprint({ step, kind }: { step: ApproachStep; kind: ProjectKi
     '    print("\\n");',
     '}',
   ]
+  const descendingStarTriangleLines = [
+    'for (int i = 0; i < n; i++) {',
+    '    for (int j = 0; j < i; j++) {',
+    '        print(" ");',
+    '    }',
+    '    for (int k = 0; k < n - i; k++) {',
+    '        print("*");',
+    '    }',
+    '    print("\\n");',
+    '}',
+  ]
 
   const borderActiveLinesByMode: Record<ApproachStep['mode'], number[]> = {
     target: [3, 4, 5, 6],
@@ -1185,16 +1501,27 @@ function ApproachBlueprint({ step, kind }: { step: ApproachStep; kind: ProjectKi
     loop: [1, 2, 3, 4, 5],
     code: [2],
   }
+  const descendingStarTriangleActiveLinesByMode: Record<ApproachStep['mode'], number[]> = {
+    target: [2, 3, 5, 6],
+    coords: [1, 2, 5],
+    rows: [1],
+    cols: [2, 3],
+    inside: [5, 6],
+    loop: [1, 2, 3, 5, 6, 8],
+    code: [2, 5],
+  }
 
   const linesByKind = {
     border: borderLines,
     stars: starLines,
     starTriangle: starTriangleLines,
+    descendingStarTriangle: descendingStarTriangleLines,
   }
   const activeLinesByKind = {
     border: borderActiveLinesByMode,
     stars: starActiveLinesByMode,
     starTriangle: starTriangleActiveLinesByMode,
+    descendingStarTriangle: descendingStarTriangleActiveLinesByMode,
   }
   const lines = linesByKind[kind]
   const activeLines = activeLinesByKind[kind][step.mode]
@@ -1303,7 +1630,7 @@ function ProjectDebugger({ project }: { project: Project }) {
               }}
             />
             <StatePanel step={step} kind={project.kind} />
-            <VisualizationPanel step={step} />
+            <VisualizationPanel step={step} kind={project.kind} />
           </div>
         </section>
       </div>
@@ -1414,8 +1741,9 @@ function ControlPanel({
 }
 
 function StatePanel({ step, kind }: { step: Step; kind: ProjectKind }) {
-  const variables = kind === 'starTriangle'
-    ? [
+  const variables = (() => {
+    if (kind === 'starTriangle') {
+      return [
         { name: 'n', value: step.n, meaning: '전체 줄 수' },
         { name: 'i', value: step.i ?? '-', meaning: '현재 줄' },
         { name: 'j', value: step.j ?? '-', meaning: '현재 별 번호' },
@@ -1425,12 +1753,24 @@ function StatePanel({ step, kind }: { step: Step; kind: ProjectKind }) {
           meaning: '안쪽 반복 조건',
         },
       ]
-    : [
-        { name: 'n', value: step.n, meaning: '가로 칸 수' },
-        { name: 'm', value: step.m, meaning: '세로 줄 수' },
-        { name: 'i', value: step.i ?? '-', meaning: '현재 행' },
-        { name: 'j', value: step.j ?? '-', meaning: '현재 열' },
+    }
+
+    if (kind === 'descendingStarTriangle') {
+      return [
+        { name: 'n', value: step.n, meaning: '전체 줄 수' },
+        { name: 'i', value: step.i ?? '-', meaning: '현재 줄' },
+        { name: 'j', value: step.j ?? '-', meaning: '공백 반복 변수' },
+        { name: 'k', value: step.k ?? '-', meaning: '별 반복 변수' },
       ]
+    }
+
+    return [
+      { name: 'n', value: step.n, meaning: '가로 칸 수' },
+      { name: 'm', value: step.m, meaning: '세로 줄 수' },
+      { name: 'i', value: step.i ?? '-', meaning: '현재 행' },
+      { name: 'j', value: step.j ?? '-', meaning: '현재 열' },
+    ]
+  })()
 
   return (
     <section className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
@@ -1470,13 +1810,15 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   )
 }
 
-function VisualizationPanel({ step }: { step: Step }) {
+function VisualizationPanel({ step, kind }: { step: Step; kind: ProjectKind }) {
   return (
     <section className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
       <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-sm font-bold text-slate-950">종이 좌표 시각화</h2>
-          <span className="text-xs font-semibold text-slate-500">행 i, 열 j</span>
+          <span className="text-xs font-semibold text-slate-500">
+            {kind === 'descendingStarTriangle' ? '행 i, 칸 col' : '행 i, 열 j'}
+          </span>
         </div>
         <div
           className="grid gap-1"
@@ -1485,13 +1827,13 @@ function VisualizationPanel({ step }: { step: Step }) {
           <div />
           {Array.from({ length: step.n }, (_, col) => (
             <div key={`col-${col}`} className="grid h-7 place-items-center text-xs font-semibold text-slate-500">
-              j={col}
+              {kind === 'descendingStarTriangle' ? `col=${col}` : `j=${col}`}
             </div>
           ))}
           {step.printed.map((row, rowIndex) => (
             <Fragment key={`row-${rowIndex}`}>
               <div key={`row-label-${rowIndex}`} className="grid h-8 place-items-center text-xs font-semibold text-slate-500">
-                i={rowIndex}
+                {kind === 'descendingStarTriangle' ? `i=${rowIndex}` : `i=${rowIndex}`}
               </div>
               {row.map((value, colIndex) => {
                 const isCurrent = step.currentCell?.row === rowIndex && step.currentCell.col === colIndex
